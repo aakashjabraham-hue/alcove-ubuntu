@@ -1,0 +1,9 @@
+{
+  "uuid": "alcove@alcove-linux",
+  "name": "Alcove",
+  "description": "Dynamic Island for your Linux desktop — notification pill, media controls, and more",
+  "version": 1,
+  "shell-version": ["50"],
+  "url": "https://github.com/aakashjabraham-hue/alcove-ubuntu",
+  "settings-schema": "org.gnome.shell.extensions.alcove"
+}

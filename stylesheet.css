@@ -1,0 +1,317 @@
+/* Alcove — Dynamic Island for GNOME */
+
+/* === Panel Pill === */
+
+.alcove-pill {
+    border-radius: 999px;
+    transition: padding 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.alcove-pill.state-idle {
+    background-color: rgba(30, 30, 30, 0.88);
+    padding: 4px 12px;
+    min-width: 70px;
+    transition: padding 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.alcove-pill.state-compact {
+    background-color: rgba(35, 35, 35, 0.92);
+    padding: 4px 16px;
+}
+
+.alcove-pill-box {
+    /* St uses BoxLayout, display:flex is invalid but harmless */
+    spacing: 4px;
+}
+
+.alcove-pill-label {
+    color: rgba(255, 255, 255, 0.92);
+    font-size: 16px;
+    font-weight: 600;
+    font-family: 'Cantarell', 'Ubuntu', sans-serif;
+}
+
+/* === Floating Island === */
+
+.alcove-floating {
+    background-color: rgba(30, 30, 30, 0.95);
+    border-radius: 16px;
+    padding: 12px 20px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+.alcove-floating-content {
+    spacing: 6px;
+}
+
+.alcove-floating-top {
+    spacing: 8px;
+}
+
+.alcove-floating-title {
+    color: rgba(255, 255, 255, 0.95);
+    font-size: 13px;
+    font-weight: 600;
+    font-family: 'Cantarell', 'Ubuntu', sans-serif;
+    text-align: center;
+}
+
+.alcove-floating-body {
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 12px;
+    font-weight: 400;
+    font-family: 'Cantarell', 'Ubuntu', sans-serif;
+    text-align: center;
+    margin-top: 2px;
+}
+
+/* === Action Buttons === */
+
+.alcove-actions-row {
+    spacing: 6px;
+    margin-top: 6px;
+}
+
+.alcove-action-button {
+    background-color: rgba(60, 60, 60, 0.9);
+    border-radius: 12px;
+    padding: 4px 14px;
+    min-height: 24px;
+    color: rgba(255, 255, 255, 0.88);
+    font-size: 11px;
+    font-weight: 500;
+    font-family: 'Cantarell', 'Ubuntu', sans-serif;
+    transition: background-color 150ms ease-out;
+}
+
+.alcove-action-button:hover {
+    background-color: rgba(80, 80, 80, 0.95);
+}
+
+/* Replaced unsupported :pressed with :active */
+.alcove-action-button:active {
+    background-color: rgba(50, 50, 50, 1.0);
+}
+
+/* === Media Controls === */
+
+.alcove-media-row {
+    spacing: 12px;
+    margin-top: 6px;
+}
+
+.alcove-icon-button {
+    background-color: rgba(50, 50, 50, 0.8);
+    border-radius: 50%;
+    width: 36px;
+    height: 36px;
+    transition: background-color 150ms ease-out;
+}
+
+.alcove-icon-button:hover {
+    background-color: rgba(70, 70, 70, 0.95);
+}
+
+.alcove-icon-button:active {
+    background-color: rgba(40, 40, 40, 1.0);
+}
+
+/* Navigation buttons for the calendar */
+.alcove-nav-button {
+    background-color: transparent;
+    width: 24px;
+    height: 24px;
+    border-radius: 12px;
+}
+
+.alcove-nav-button:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
+.alcove-nav-button:active {
+    background-color: rgba(255, 255, 255, 0.05);
+}
+
+.alcove-icon {
+    color: rgba(255, 255, 255, 0.9);
+}
+
+/* === Progress Bar === */
+
+.alcove-progress-track {
+    background-color: rgba(255, 255, 255, 0.12);
+    border-radius: 2px;
+    height: 3px;
+    margin-top: 6px;
+}
+
+.alcove-progress-fill {
+    background-color: rgba(255, 255, 255, 0.85);
+    border-radius: 2px;
+    height: 3px;
+    transition: width 300ms linear;
+}
+
+/* === Notification Badge === */
+
+.alcove-pill-badge {
+    background-color: rgba(255, 50, 50, 0.95);
+    color: #fff;
+    font-size: 9px;
+    font-weight: bold;
+    border-radius: 8px;
+    min-width: 14px;
+    min-height: 14px;
+    padding: 1px 4px;
+    margin-left: 4px;
+}
+
+/* === Calendar === */
+
+.alcove-calendar-container {
+    padding: 4px 0;
+}
+
+.alcove-calendar-dow {
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 10px;
+    font-weight: 600;
+    height: 16px;
+    width: 38px;
+    margin-bottom: 4px;
+}
+
+.alcove-calendar-day {
+    background-color: transparent;
+    color: rgba(255, 255, 255, 0.8);
+    font-size: 12px;
+    font-weight: 400;
+    border-radius: 19px;
+    width: 38px;
+    height: 38px;
+    margin: 2px;
+    transition: background-color 150ms ease-out;
+}
+
+.alcove-calendar-day:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
+.alcove-calendar-day.is-today {
+    color: #fff;
+    font-weight: 600;
+}
+
+/* === Weather === */
+
+.alcove-weather-container {
+    spacing: 12px;
+    margin-top: 8px;
+}
+
+.alcove-weather-current {
+    spacing: 14px;
+}
+
+.alcove-weather-info {
+    spacing: 2px;
+}
+
+.alcove-weather-temp {
+    color: rgba(255, 255, 255, 0.95);
+    font-size: 18px;
+    font-weight: 700;
+    font-family: 'Cantarell', 'Ubuntu', sans-serif;
+}
+
+.alcove-weather-forecast {
+    spacing: 16px;
+    margin-top: 6px;
+}
+
+.alcove-weather-forecast-day {
+    spacing: 4px;
+}
+
+.alcove-weather-icon {
+    color: rgba(255, 255, 255, 0.9);
+    icon-size: 32px;
+}
+
+/* === Settings Panel === */
+
+.alcove-settings-container {
+    spacing: 16px;
+    margin-top: 12px;
+    margin-bottom: 8px;
+    width: 220px;
+}
+
+.alcove-settings-row {
+    width: 220px;
+}
+
+.alcove-settings-label {
+    color: rgba(255, 255, 255, 0.4);
+    font-size: 10px;
+    font-weight: 700;
+    margin-bottom: 6px;
+    text-align: left;
+}
+
+.alcove-dropdown-btn {
+    padding: 8px 14px;
+    background-color: rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 13px;
+    font-weight: 500;
+    transition: background-color 150ms ease-out;
+}
+
+.alcove-dropdown-btn:hover {
+    background-color: rgba(255, 255, 255, 0.16);
+}
+
+.alcove-dropdown-menu {
+    background-color: rgba(30, 30, 30, 0.96);
+    border-radius: 10px;
+    padding: 6px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+    width: 220px;
+}
+
+.alcove-dropdown-item {
+    padding: 8px 12px;
+    border-radius: 6px;
+    color: rgba(255, 255, 255, 0.8);
+    font-size: 13px;
+    font-weight: 400;
+    transition: background-color 120ms ease-out;
+}
+
+.alcove-dropdown-item:hover {
+    background-color: rgba(255, 255, 255, 0.12);
+    color: #fff;
+}
+
+.alcove-dropdown-item.selected {
+    background-color: rgba(53, 132, 228, 0.8);
+    color: #fff;
+}
+
+.alcove-settings-colors {
+    spacing: 8px;
+}
+
+.alcove-color-swatch {
+    width: 24px;
+    height: 24px;
+    border-radius: 12px;
+    border: 2px solid rgba(255, 255, 255, 0.15);
+    transition: border-color 150ms ease-out;
+}
+
+.alcove-color-swatch:hover {
+    border-color: rgba(255, 255, 255, 0.9);
+}
