@@ -20,8 +20,8 @@
 }
 
 .alcove-pill-box {
-    display: flex;
-    align-items: center;
+    /* St uses BoxLayout, display:flex is invalid but harmless */
+    spacing: 4px;
 }
 
 .alcove-pill-label {
@@ -88,7 +88,8 @@
     background-color: rgba(80, 80, 80, 0.95);
 }
 
-.alcove-action-button:pressed {
+/* Replaced unsupported :pressed with :active */
+.alcove-action-button:active {
     background-color: rgba(50, 50, 50, 1.0);
 }
 
@@ -111,7 +112,7 @@
     background-color: rgba(70, 70, 70, 0.95);
 }
 
-.alcove-icon-button:pressed {
+.alcove-icon-button:active {
     background-color: rgba(40, 40, 40, 1.0);
 }
 
@@ -127,7 +128,7 @@
     background-color: rgba(255, 255, 255, 0.1);
 }
 
-.alcove-nav-button:pressed {
+.alcove-nav-button:active {
     background-color: rgba(255, 255, 255, 0.05);
 }
 
@@ -162,7 +163,7 @@
     min-width: 14px;
     min-height: 14px;
     padding: 1px 4px;
-    margin-left: 4px; /* Replaced unsupported margin-inline-start */
+    margin-left: 4px;
 }
 
 /* === Calendar === */
@@ -197,13 +198,8 @@
 }
 
 .alcove-calendar-day.is-today {
-    background-color: rgba(53, 132, 228, 0.9);
     color: #fff;
     font-weight: 600;
-}
-
-.alcove-calendar-day.is-today:hover {
-    background-color: rgba(53, 132, 228, 1);
 }
 
 /* === Weather === */
@@ -319,5 +315,3 @@
 .alcove-color-swatch:hover {
     border-color: rgba(255, 255, 255, 0.9);
 }
-
-/* === Shared === */

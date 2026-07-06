@@ -1,6 +1,6 @@
 /**
  * Alcove — Dynamic Island for GNOME
- * 
+ *
  * Small pill in panel, expands DOWNWARD as a floating island.
  * States: idle → compact → expanded
  * Modes: notification, media, weather, calendar, settings
@@ -24,11 +24,11 @@ const SETTINGS_FILE = `${GLib.get_user_config_dir()}/alcove-settings.json`;
  * ============================================================ */
 
 const ConfigManager = {
-    data: { 
-        lat: 51.5074, 
-        lon: -0.1278, 
-        cityName: 'London', 
-        accent: '#3584E4' 
+    data: {
+        lat: 51.5074,
+        lon: -0.1278,
+        cityName: 'London',
+        accent: '#3584E4'
     },
     load() {
         try {
@@ -139,26 +139,11 @@ const CITIES = [
  * Media Controller — monitors MPRIS players via D-Bus
  * ============================================================ */
 
-const MPRIS_INTERFACE = `
-<node>
-  <interface name="org.mpris.MediaPlayer2.Player">
-    <method name="PlayPause"/>
-    <method name="Next"/>
-    <method name="Previous"/>
-    <method name="Play"/>
-    <method name="Pause"/>
-    <method name="Stop"/>
-    <property name="Metadata" type="a{sv}" access="read"/>
-    <property name="PlaybackStatus" type="s" access="read"/>
-    <property name="Position" type="x" access="read"/>
-  </interface>
-</node>`;
-
 const MediaController = GObject.registerClass(
 class MediaController extends GObject.Object {
     _init() {
         super._init();
-        this._players = {};      
+        this._players = {};
         this._activePlayer = null;
         this._ownerId = null;
         this._positionPollId = null;
@@ -260,7 +245,7 @@ class MediaController extends GObject.Object {
         if (this._players[busName]) {
             const wasActive = this._activePlayer === busName && !this._players[busName].pending;
             delete this._players[busName];
-            
+
             if (wasActive) {
                 this._updateActivePlayer();
                 this._startPositionPollIfNeeded();
@@ -278,9 +263,9 @@ class MediaController extends GObject.Object {
             if (metadata) {
                 const oldUrl = player.metadata?.url;
                 const oldPosition = player.metadata?.position || 0;
-                
+
                 player.metadata = this._parseMetadata(metadata.deep_unpack());
-                
+
                 if (oldUrl && player.metadata.url === oldUrl) {
                     player.metadata.position = oldPosition;
                 } else {
@@ -292,6 +277,8 @@ class MediaController extends GObject.Object {
             if (status) {
                 player.status = status.deep_unpack();
             }
+
+            this._pollErrors = 0; // Reset errors on successful state update
         } catch (e) {
             log(`[alcove] Error reading ${busName} state: ${e.message}`);
         }
@@ -346,10 +333,10 @@ class MediaController extends GObject.Object {
         if ('Metadata' in changedMap) {
             const oldUrl = player.metadata?.url;
             const oldPosition = player.metadata?.position || 0;
-            
+
             const metadataVariant = changedMap['Metadata'];
             player.metadata = this._parseMetadata(metadataVariant ? metadataVariant.deep_unpack() : {});
-            
+
             if (oldUrl && player.metadata.url === oldUrl) {
                 player.metadata.position = oldPosition;
             } else {
@@ -441,7 +428,7 @@ class MediaController extends GObject.Object {
     }
 
     _startPositionPoll() {
-        if (this._positionPollId) return; 
+        if (this._positionPollId) return;
         this._pollErrors = 0;
         this._positionPollId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, () => {
             this._pollPosition();
@@ -461,7 +448,7 @@ class MediaController extends GObject.Object {
         if (!this._activePlayer) return;
         const player = this._players[this._activePlayer];
         if (!player || player.pending || player.status !== 'Playing') return;
-        
+
         const busName = this._activePlayer;
 
         Gio.DBus.session.call(
@@ -479,21 +466,20 @@ class MediaController extends GObject.Object {
                     const result = conn.call_finish(res);
                     const [value] = result.deep_unpack();
                     const position = Number(value.deep_unpack());
-                    
+
                     if (isNaN(position) || !isFinite(position)) {
                         this._pollErrors++;
-                        if (this._pollErrors > 3) this._stopPositionPoll();
+                        // Removed permanent stop to prevent transient errors from breaking tracking
                         return;
                     }
                     this._pollErrors = 0;
-                    
+
                     if (this._players[busName]) {
                         this._players[busName].metadata.position = position;
                         if (this._callback) this._callback(this.getActiveMetadata());
                     }
                 } catch (e) {
                     this._pollErrors++;
-                    if (this._pollErrors > 3) this._stopPositionPoll();
                 }
             }
         );
@@ -562,9 +548,9 @@ class WeatherController extends GObject.Object {
         });
     }
 
-    _mapWeatherCode(code) {
+    _mapWeatherCode(code, isDay = true) {
         switch (code) {
-            case 0: return { icon: 'weather-clear-symbolic', desc: 'Clear sky' };
+            case 0: return isDay ? { icon: 'weather-clear-symbolic', desc: 'Clear sky' } : { icon: 'weather-clear-night-symbolic', desc: 'Clear sky' };
             case 1: case 2: case 3: return { icon: 'weather-few-clouds-symbolic', desc: 'Partly cloudy' };
             case 45: case 48: return { icon: 'weather-fog-symbolic', desc: 'Foggy' };
             case 51: case 53: case 55: return { icon: 'weather-showers-scattered-symbolic', desc: 'Drizzle' };
@@ -580,13 +566,13 @@ class WeatherController extends GObject.Object {
         if (!this._data) return null;
         const current = this._data.current_weather;
         const daily = this._data.daily;
-        
-        const mapped = this._mapWeatherCode(current.weathercode);
+
+        const mapped = this._mapWeatherCode(current.weathercode, current.is_day === 1);
         const forecast = [];
-        
+
         for (let i = 1; i <= 3; i++) {
             if (i >= daily.time.length) break;
-            const dayMapped = this._mapWeatherCode(daily.weathercode[i]);
+            const dayMapped = this._mapWeatherCode(daily.weathercode[i], true);
             forecast.push({
                 day: new Date(daily.time[i]).toLocaleDateString('en-US', { weekday: 'short' }),
                 icon: dayMapped.icon,
@@ -630,8 +616,19 @@ class ActionButton extends St.Button {
         });
         this._callback = callback;
         this.connect('clicked', () => { if (this._callback) this._callback(); });
-        this.connect('button-press-event', () => this._setParentSuppress(true));
-        this.connect('button-release-event', () => this._setParentSuppress(false));
+
+        this.connect('button-press-event', () => {
+            this._setParentSuppress(true);
+            return Clutter.EVENT_PROPAGATE;
+        });
+
+        this.connect('button-release-event', () => {
+            GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                this._setParentSuppress(false);
+                return GLib.SOURCE_REMOVE;
+            });
+            return Clutter.EVENT_PROPAGATE;
+        });
     }
 
     _setParentSuppress(state) {
@@ -672,10 +669,8 @@ class IconButton extends St.Button {
         this.connect('clicked', () => { if (this._callback) this._callback(); });
         this.set_pivot_point(0.5, 0.5);
 
-        this.connect('button-press-event', () => this._setParentSuppress(true));
-        this.connect('button-release-event', () => this._setParentSuppress(false));
-
         this.connect('button-press-event', () => {
+            this._setParentSuppress(true);
             this.ease({
                 scale_x: 0.82, scale_y: 0.82, duration: 100,
                 mode: Clutter.AnimationMode.EASE_OUT_QUAD,
@@ -684,6 +679,10 @@ class IconButton extends St.Button {
         });
 
         this.connect('button-release-event', () => {
+            GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                this._setParentSuppress(false);
+                return GLib.SOURCE_REMOVE;
+            });
             this.ease({
                 scale_x: this.hover ? 1.08 : 1.0, scale_y: this.hover ? 1.08 : 1.0,
                 duration: 250, mode: Clutter.AnimationMode.EASE_OUT_BACK,
@@ -729,7 +728,7 @@ class CalendarView extends St.Widget {
         this._currentDate = new Date();
         this._dayButtons = [];
         this._accentColor = ConfigManager.data.accent;
-        
+
         this._buildUI();
         this._updateCalendar();
     }
@@ -742,21 +741,21 @@ class CalendarView extends St.Widget {
     _buildUI() {
         const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
         for (let i = 0; i < 7; i++) {
-            let label = new St.Label({ 
-                text: days[i], 
-                style_class: 'alcove-calendar-dow', 
-                x_align: Clutter.ActorAlign.CENTER, 
-                x_expand: true 
+            let label = new St.Label({
+                text: days[i],
+                style_class: 'alcove-calendar-dow',
+                x_align: Clutter.ActorAlign.CENTER,
+                x_expand: true
             });
             this._layout.attach(label, i, 0, 1, 1);
         }
 
         for (let r = 1; r <= 6; r++) {
             for (let c = 0; c < 7; c++) {
-                let btn = new St.Button({ 
-                    style_class: 'alcove-calendar-day', 
-                    label: '', 
-                    x_expand: true, 
+                let btn = new St.Button({
+                    style_class: 'alcove-calendar-day',
+                    label: '',
+                    x_expand: true,
                     x_align: Clutter.ActorAlign.CENTER,
                     reactive: true
                 });
@@ -769,10 +768,10 @@ class CalendarView extends St.Widget {
     _updateCalendar() {
         const year = this._currentDate.getFullYear();
         const month = this._currentDate.getMonth();
-        
+
         const firstDay = new Date(year, month, 1);
-        let startDay = firstDay.getDay(); 
-        startDay = startDay === 0 ? 6 : startDay - 1; 
+        let startDay = firstDay.getDay();
+        startDay = startDay === 0 ? 6 : startDay - 1;
 
         const daysInMonth = new Date(year, month + 1, 0).getDate();
         const today = new Date();
@@ -786,21 +785,31 @@ class CalendarView extends St.Widget {
                 btn.visible = true;
                 btn.remove_style_class_name('is-today');
                 btn.set_style('');
-                
+
+                if (btn._hoverId) {
+                    btn.disconnect(btn._hoverId);
+                    btn._hoverId = null;
+                }
+
                 if (isCurrentMonth && dayNum === today.getDate()) {
                     btn.add_style_class_name('is-today');
                     btn.set_style(`background-color: ${this._accentColor};`);
+
+                    // Manually handle hover effect since inline styles override CSS :hover
+                    btn._hoverId = btn.connect('notify::hover', () => {
+                        btn.opacity = btn.hover ? 0.8 : 1.0;
+                    });
                 }
             } else {
                 btn.visible = false;
             }
         }
-        
+
         this.updateTitle();
     }
 
     updateTitle() {
-        const monthNames = ["January", "February", "March", "April", "May", "June", 
+        const monthNames = ["January", "February", "March", "April", "May", "June",
                              "July", "August", "September", "October", "November", "December"];
         if (this._onMonthChange) {
             this._onMonthChange(`${monthNames[this._currentDate.getMonth()]} ${this._currentDate.getFullYear()}`);
@@ -819,6 +828,11 @@ class CalendarView extends St.Widget {
 
     setOnMonthChange(cb) {
         this._onMonthChange = cb;
+    }
+
+    resetToToday() {
+        this._currentDate = new Date();
+        this._updateCalendar();
     }
 });
 
@@ -840,9 +854,11 @@ class FloatingIsland extends St.Widget {
             opacity: 0,
         });
 
-        this._anchor = anchor; 
-        this._state = 'idle'; 
-        this._mode = 'none';  
+        this.set_pivot_point(0.5, 0.5); // Fix scaling to be centered
+
+        this._anchor = anchor;
+        this._state = 'idle';
+        this._mode = 'none';
         this._hasBody = false;
         this._hasActions = false;
         this._notification = null;
@@ -851,6 +867,7 @@ class FloatingIsland extends St.Widget {
         this._suppressClick = false;
         this._cityDropdown = null;
         this._stageEventId = null;
+        this._weatherData = null;
 
         this._content = new St.BoxLayout({
             style_class: 'alcove-floating-content',
@@ -874,7 +891,7 @@ class FloatingIsland extends St.Widget {
         this._leftBtn = new IconButton('go-previous-symbolic', 14, () => this._calendar.prevMonth());
         this._leftBtn.add_style_class_name('alcove-nav-button');
         this._leftBtn.visible = false;
-        
+
         this._titleLabel = new St.Label({
             text: '',
             style_class: 'alcove-floating-title',
@@ -882,7 +899,7 @@ class FloatingIsland extends St.Widget {
             x_align: Clutter.ActorAlign.CENTER,
             x_expand: true,
         });
-        
+
         this._rightBtn = new IconButton('go-next-symbolic', 14, () => this._calendar.nextMonth());
         this._rightBtn.add_style_class_name('alcove-nav-button');
         this._rightBtn.visible = false;
@@ -1016,7 +1033,7 @@ class FloatingIsland extends St.Widget {
         // Location Dropdown
         const locBox = new St.BoxLayout({ vertical: true, x_expand: true });
         locBox.add_child(new St.Label({ text: 'CITY', style_class: 'alcove-settings-label', x_align: Clutter.ActorAlign.START }));
-        
+
         this._cityBtn = new St.Button({
             style_class: 'alcove-dropdown-btn',
             label: ConfigManager.data.cityName || 'Select City',
@@ -1024,7 +1041,13 @@ class FloatingIsland extends St.Widget {
             x_align: Clutter.ActorAlign.FILL
         });
         this._cityBtn.connect('button-press-event', () => this._setSuppress(true));
-        this._cityBtn.connect('button-release-event', () => this._setSuppress(false));
+        this._cityBtn.connect('button-release-event', () => {
+            GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                this._setSuppress(false);
+                return GLib.SOURCE_REMOVE;
+            });
+            return Clutter.EVENT_PROPAGATE;
+        });
         this._cityBtn.connect('clicked', () => this._toggleCityDropdown());
         locBox.add_child(this._cityBtn);
         this._settingsBox.add_child(locBox);
@@ -1032,7 +1055,7 @@ class FloatingIsland extends St.Widget {
         // Colors
         const colorBox = new St.BoxLayout({ vertical: true, x_expand: true, style_class: 'alcove-settings-row' });
         colorBox.add_child(new St.Label({ text: 'ACCENT COLOR', style_class: 'alcove-settings-label', x_align: Clutter.ActorAlign.START }));
-        
+
         const colorRow = new St.BoxLayout({ style_class: 'alcove-settings-colors' });
         const colors = ['#3584E4', '#E01B24', '#33D17A', '#F6D32D', '#FF7800', '#9141AC'];
         colors.forEach(color => {
@@ -1041,7 +1064,13 @@ class FloatingIsland extends St.Widget {
                 style: `background-color: ${color};`
             });
             btn.connect('button-press-event', () => this._setSuppress(true));
-            btn.connect('button-release-event', () => this._setSuppress(false));
+            btn.connect('button-release-event', () => {
+                GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                    this._setSuppress(false);
+                    return GLib.SOURCE_REMOVE;
+                });
+                return Clutter.EVENT_PROPAGATE;
+            });
             btn.connect('clicked', () => {
                 if (this._onSetAccentCallback) this._onSetAccentCallback(color);
             });
@@ -1146,7 +1175,7 @@ class FloatingIsland extends St.Widget {
 
         // --- Hover Polling ---
         this._hovered = false;
-        this._leaveCount = 0; 
+        this._leaveCount = 0;
         this._hoverCheckId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 60, () => {
             if (!this.visible) return GLib.SOURCE_CONTINUE;
             try {
@@ -1157,7 +1186,7 @@ class FloatingIsland extends St.Widget {
                 if (sw <= 0) sw = this.get_preferred_width(-1)[1];
                 if (sh <= 0) sh = this.get_preferred_height(-1)[1];
                 const inside = mx >= sx && mx <= sx + sw && my >= sy && my <= sy + sh;
-                
+
                 if (inside && !this._hovered) {
                     this._hovered = true;
                     this._leaveCount = 0;
@@ -1197,7 +1226,7 @@ class FloatingIsland extends St.Widget {
             hscrollbar_policy: St.PolicyType.NEVER,
             vscrollbar_policy: St.PolicyType.AUTOMATIC
         });
-        
+
         const list = new St.BoxLayout({ vertical: true, style_class: 'alcove-dropdown-list' });
         this._cityDropdown.set_child(list);
 
@@ -1208,11 +1237,11 @@ class FloatingIsland extends St.Widget {
                 x_expand: true,
                 x_align: Clutter.ActorAlign.FILL
             });
-            
+
             if (city.name === ConfigManager.data.cityName) {
                 item.add_style_class_name('selected');
             }
-            
+
             item.connect('clicked', () => {
                 this._cityBtn.label = city.name;
                 if (this._onSetLocationCallback) this._onSetLocationCallback(city);
@@ -1222,12 +1251,12 @@ class FloatingIsland extends St.Widget {
         });
 
         Main.uiGroup.add_child(this._cityDropdown);
-        
+
         let [px, py] = this._cityBtn.get_transformed_position();
         let [pw, ph] = this._cityBtn.get_size();
         this._cityDropdown.set_width(pw);
         this._cityDropdown.set_position(px, py + ph + 4);
-        
+
         // Limit height to enable scrolling
         let [minHeight, naturalHeight] = this._cityDropdown.get_preferred_height(-1);
         if (naturalHeight > 200) {
@@ -1241,7 +1270,7 @@ class FloatingIsland extends St.Widget {
                 let [dx, dy] = this._cityDropdown.get_transformed_position();
                 let dw = this._cityDropdown.width;
                 let dh = this._cityDropdown.height;
-                
+
                 if (!(x >= dx && x <= dx + dw && y >= dy && y <= dy + dh)) {
                     this._closeCityDropdown();
                 }
@@ -1315,9 +1344,9 @@ class FloatingIsland extends St.Widget {
         this._titleLabel.set_text(title);
         this._bodyLabel.set_text(body || '');
         this._bodyLabel.visible = false;
-        
+
         this._buildActions(notification);
-        
+
         this._mediaBox.visible = false;
         this._progressTrack.visible = false;
         this._calendarBox.visible = false;
@@ -1407,13 +1436,13 @@ class FloatingIsland extends St.Widget {
 
     updateWeather(data) {
         if (!data) return;
-        
+
         this._weatherIcon.set_icon_name(data.icon);
         this._weatherTempLabel.set_text(`${data.temp}°C`);
         this._weatherDescLabel.set_text(data.desc);
-        
+
         this._weatherForecastBox.destroy_all_children();
-        
+
         data.forecast.forEach(day => {
             const dayBox = new St.BoxLayout({
                 style_class: 'alcove-weather-forecast-day',
@@ -1438,14 +1467,15 @@ class FloatingIsland extends St.Widget {
 
         this._leftBtn.visible = true;
         this._rightBtn.visible = true;
+        this._calendar.resetToToday(); // Reset to current month when opened
         this._calendar.updateTitle();
-        
+
         this._mediaBox.visible = false;
         this._progressTrack.visible = false;
         this._actionsBox.visible = false;
         this._weatherBox.visible = false;
         this._settingsBox.visible = false;
-        this._calendarBox.visible = false; 
+        this._calendarBox.visible = false;
 
         this._setupWidth();
         this._animateIn();
@@ -1460,7 +1490,7 @@ class FloatingIsland extends St.Widget {
         this._notification = null;
         this._hasActions = false;
         this._titleLabel.set_text('Settings');
-        
+
         this._mediaBox.visible = false;
         this._progressTrack.visible = false;
         this._actionsBox.visible = false;
@@ -1476,9 +1506,9 @@ class FloatingIsland extends St.Widget {
 
     _switchMode(newMode, fromSwipe = false) {
         if (this._mode === newMode) return;
-        
+
         this._mode = newMode;
-        
+
         if (newMode === 'media') {
             this._mediaBox.visible = this._state === 'expanded';
             this._progressTrack.visible = true;
@@ -1497,6 +1527,8 @@ class FloatingIsland extends St.Widget {
             this._leftBtn.visible = false;
             this._rightBtn.visible = false;
             this._titleLabel.set_text('Weather');
+            // FIX: Push weather data to UI when switched to
+            if (this._weatherData) this.updateWeather(this._weatherData);
         } else if (newMode === 'calendar') {
             this._mediaBox.visible = false;
             this._progressTrack.visible = false;
@@ -1516,9 +1548,9 @@ class FloatingIsland extends St.Widget {
             this._rightBtn.visible = false;
             this._titleLabel.set_text('Settings');
         }
-        
+
         this._setupWidth();
-        
+
         if (this._state === 'expanded') {
             const targetH = this._getTargetHeight();
             this.ease({
@@ -1527,7 +1559,7 @@ class FloatingIsland extends St.Widget {
                 mode: Clutter.AnimationMode.EASE_OUT_QUAD,
             });
         }
-        
+
         this._easeBack();
     }
 
@@ -1570,8 +1602,8 @@ class FloatingIsland extends St.Widget {
     _setupWidth() {
         const monitor = Main.layoutManager.primaryMonitor;
         if (!monitor) return;
-        
-        const maxWidth = 380; 
+
+        const maxWidth = 380;
         this.set_width(maxWidth);
 
         const innerWidth = maxWidth - 40;
@@ -1663,15 +1695,15 @@ class FloatingIsland extends St.Widget {
             }
         }
 
-        return contentH + 24; 
+        return contentH + 24;
     }
 
     _expand() {
         if (this._state === 'expanded') return;
         this._state = 'expanded';
-        
+
         const elementsToFade = [];
-        
+
         if (this._mode === 'notification') {
             if (this._hasBody) {
                 this._bodyLabel.visible = true;
@@ -1684,6 +1716,10 @@ class FloatingIsland extends St.Widget {
         } else if (this._mode === 'media') {
             this._mediaBox.visible = true;
             elementsToFade.push(this._mediaBox);
+            if (this._hasBody) {
+                this._bodyLabel.visible = true;
+                elementsToFade.push(this._bodyLabel);
+            }
         } else if (this._mode === 'weather') {
             this._weatherBox.visible = true;
             elementsToFade.push(this._weatherBox);
@@ -1717,7 +1753,7 @@ class FloatingIsland extends St.Widget {
     _collapse() {
         if (this._state !== 'expanded') return;
         this._state = 'compact';
-        
+
         if (this._hasBody) this._bodyLabel.visible = false;
         if (this._hasActions) this._actionsBox.visible = false;
         if (this._mode === 'media') this._mediaBox.visible = false;
@@ -1726,7 +1762,7 @@ class FloatingIsland extends St.Widget {
         if (this._mode === 'settings') this._settingsBox.visible = false;
 
         this.queue_relayout();
-        const compactH = this.get_preferred_height(this.get_width())[1]; 
+        const compactH = this.get_preferred_height(this.get_width())[1];
         this.ease({
             height: compactH,
             duration: 200,
@@ -1784,6 +1820,7 @@ class FloatingIsland extends St.Widget {
 
     _dismissParent() {
         if (this._dismissCallback) this._dismissCallback();
+        this.dismiss(); // Ensure it always self-dismisses to avoid getting stuck
     }
 
     setDismissCallback(cb) {
@@ -1821,6 +1858,11 @@ class FloatingIsland extends St.Widget {
             GLib.source_remove(this._hoverCheckId);
             this._hoverCheckId = null;
         }
+        this._closeCityDropdown();
+        if (this._expandTimeout) {
+            GLib.source_remove(this._expandTimeout);
+            this._expandTimeout = null;
+        }
         super.destroy();
     }
 });
@@ -1854,7 +1896,7 @@ class PanelPill extends St.Widget {
             x_align: Clutter.ActorAlign.CENTER,
             y_align: Clutter.ActorAlign.CENTER,
             x_expand: true,
-            y_expand: true,   
+            y_expand: true,
         });
 
         this._label = new St.Label({
@@ -1873,7 +1915,7 @@ class PanelPill extends St.Widget {
             style_class: 'alcove-pill-badge',
             visible: false,
             x_align: Clutter.ActorAlign.END,
-            y_align: Clutter.ActorAlign.CENTER, 
+            y_align: Clutter.ActorAlign.CENTER,
             x_expand: false,
             y_expand: false,
         });
@@ -1891,9 +1933,13 @@ class PanelPill extends St.Widget {
         });
 
         this.connect('button-press-event', () => {
-            if (this._state !== 'idle') {
-                this.setState('idle');
+            if (this._state === 'idle') {
+                this.setState('compact');
+                this._lastHoverTime = Date.now();
                 if (this._onIdleClick) this._onIdleClick();
+            } else {
+                this.setState('idle');
+                if (this._onIdleClick) this._onIdleClick(); // Clicking again dismisses
             }
             return Clutter.EVENT_STOP;
         });
@@ -1941,7 +1987,7 @@ class PanelPill extends St.Widget {
 export default class AlcoveExtension extends Extension {
     enable() {
         log('[alcove] Enabling...');
-        
+
         ConfigManager.load();
 
         this._showNextTimeout = null;
@@ -1951,20 +1997,22 @@ export default class AlcoveExtension extends Extension {
         this._pill.setOnIdleClick(() => {
             if (this._notificationIslandActive || this._mediaIslandActive || this._calendarIslandActive || this._weatherIslandActive || this._settingsIslandActive) {
                 this._dismiss();
+            } else {
+                this._showCalendarIsland();
             }
         });
-        
+
         Main.panel._centerBox.add_child(this._pill);
 
         this._island = new FloatingIsland(this._pill);
         Main.uiGroup.add_child(this._island);
         Main.uiGroup.set_child_above_sibling(this._island, Main.layoutManager.panelBox);
-        
+
         this._pillHoverCheckId = null;
         this._mediaMetadata = null;
         this._mediaCallbacks = null;
-        this._connectedSources = new Map(); 
-        
+        this._connectedSources = new Map();
+
         this._pillHoverCheckId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 80, () => {
             if (!this._pill || !this._island) return GLib.SOURCE_REMOVE;
             try {
@@ -2014,21 +2062,16 @@ export default class AlcoveExtension extends Extension {
             this._applyAccent(color);
         };
 
-        this._notificationIslandActive = false; 
-        this._mediaIslandActive = false;  
-        this._calendarIslandActive = false;   
+        this._notificationIslandActive = false;
+        this._mediaIslandActive = false;
+        this._calendarIslandActive = false;
         this._weatherIslandActive = false;
         this._settingsIslandActive = false;
-        this._isTransitioning = false;        
-        this._notificationQueue = []; 
+        this._isTransitioning = false;
+        this._notificationQueue = [];
 
         this._clockInterval = null;
         this._updateClock();
-        this._clockInterval = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, () => {
-            this._updateClock();
-            return GLib.SOURCE_CONTINUE;
-        });
-        this._hideSystemClock(true);
 
         this._media = new MediaController();
         this._media.onStateChange((metadata) => {
@@ -2039,7 +2082,8 @@ export default class AlcoveExtension extends Extension {
         this._weatherData = null;
         this._weather.onStateChange((rawData) => {
             this._weatherData = this._weather.getParsedData();
-            if (this._weatherIslandActive && this._island._mode === 'weather') {
+            this._island._weatherData = this._weatherData; // Keep island data synced
+            if (this._island._mode === 'weather') {
                 this._island.updateWeather(this._weatherData);
             }
         });
@@ -2064,7 +2108,7 @@ export default class AlcoveExtension extends Extension {
             this._island._calendar.setAccentColor(color);
         }
     }
-    
+
     _onSourceAdded(tray, source) {
         if (this._connectedSources.has(source)) return;
         const id = source.connect('notification-added', (src, notification) => {
@@ -2130,8 +2174,8 @@ export default class AlcoveExtension extends Extension {
             GLib.source_remove(this._clockInterval);
             this._clockInterval = null;
         }
-        this._hideSystemClock(false); 
-        
+        this._hideSystemClock(false);
+
         if (this._weather) {
             this._weather.destroy();
             this._weather = null;
@@ -2147,38 +2191,49 @@ export default class AlcoveExtension extends Extension {
         if (this._pill && this._pill._state === 'idle') {
             this._pill.setLabel(timeStr);
         }
+
+        // Align to next minute boundary to save power
+        const msToNextMinute = (60 - now.getSeconds()) * 1000;
+        this._clockInterval = GLib.timeout_add(GLib.PRIORITY_DEFAULT, msToNextMinute, () => {
+            this._updateClock();
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _hideSystemClock(hide) {
-        const dateMenu = Main.panel?.statusArea?.dateMenu;
-        
-        if (hide) {
-            if (this._originalClockStates) return; 
-            this._originalClockStates = [];
-            if (dateMenu) {
-                this._originalClockStates.push({ actor: dateMenu, visible: dateMenu.visible, width: dateMenu.width });
-                dateMenu.visible = false;
-                dateMenu.hide();
-                dateMenu.set_width(0);
-            }
-            if (Main.panel._centerBox) {
-                for (const child of Main.panel._centerBox.get_children()) {
-                    if (child !== this._pill && child.style_class?.includes('clock')) {
-                        this._originalClockStates.push({ actor: child, visible: child.visible, width: child.width });
-                        child.visible = false;
-                        child.set_width(0);
+        try {
+            const dateMenu = Main.panel?.statusArea?.dateMenu;
+
+            if (hide) {
+                if (this._originalClockStates) return;
+                this._originalClockStates = [];
+                if (dateMenu) {
+                    this._originalClockStates.push({ actor: dateMenu, visible: dateMenu.visible, width: dateMenu.width });
+                    dateMenu.visible = false;
+                    dateMenu.hide();
+                    dateMenu.set_width(0);
+                }
+                if (Main.panel._centerBox) {
+                    for (const child of Main.panel._centerBox.get_children()) {
+                        if (child !== this._pill && child.style_class?.includes('clock')) {
+                            this._originalClockStates.push({ actor: child, visible: child.visible, width: child.width });
+                            child.visible = false;
+                            child.set_width(0);
+                        }
                     }
                 }
-            }
-        } else {
-            if (this._originalClockStates) {
-                for (const state of this._originalClockStates) {
-                    state.actor.visible = state.visible;
-                    state.actor.set_width(state.width);
-                    if (state.visible) state.actor.show();
+            } else {
+                if (this._originalClockStates) {
+                    for (const state of this._originalClockStates) {
+                        state.actor.visible = state.visible;
+                        state.actor.set_width(state.width);
+                        if (state.visible) state.actor.show();
+                    }
+                    this._originalClockStates = null;
                 }
-                this._originalClockStates = null;
             }
+        } catch (e) {
+            log(`[alcove] Error hiding system clock: ${e.message}`);
         }
     }
 
@@ -2194,6 +2249,7 @@ export default class AlcoveExtension extends Extension {
         this._weatherIslandActive = false;
         this._settingsIslandActive = false;
         this._pill.pulse();
+        this._island.setDismissCallback(() => this._dismiss());
         this._island.showNotification(title, body, notification);
         this._notificationIslandActive = true;
 
@@ -2221,11 +2277,12 @@ export default class AlcoveExtension extends Extension {
         const next = this._notificationQueue.shift();
         this._pill.setBadge(this._notificationQueue.length);
         this._pill.pulse();
-        
+
         try {
+            this._island.setDismissCallback(() => this._dismiss());
             this._island.showNotification(next.title, next.body, next.notification);
             this._notificationIslandActive = true;
-            this._startDismissTimer(5000); 
+            this._startDismissTimer(5000);
         } catch (e) {
             log(`[alcove] Failed to show queued notification: ${e.message}`);
         }
@@ -2236,7 +2293,7 @@ export default class AlcoveExtension extends Extension {
         this._clearDismissTimeout();
         this._dismissTimeout = GLib.timeout_add(GLib.PRIORITY_DEFAULT, displayTime, () => {
             if (this._island._hovered) return GLib.SOURCE_CONTINUE;
-            
+
             if (this._island._state === 'expanded') {
                 this._island._collapse();
                 this._clearDismissTimeout();
@@ -2247,7 +2304,7 @@ export default class AlcoveExtension extends Extension {
                 });
                 return GLib.SOURCE_REMOVE;
             }
-            
+
             if (this._notificationIslandActive) this._dismiss();
             return GLib.SOURCE_REMOVE;
         });
@@ -2295,24 +2352,7 @@ export default class AlcoveExtension extends Extension {
             this._mediaCallbacks.next,
             this._mediaCallbacks.previous
         );
-        
-        GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
-            this._isTransitioning = false;
-            return GLib.SOURCE_REMOVE;
-        });
-    }
 
-    _showWeatherIsland() {
-        if (!this._weatherData) return;
-        this._isTransitioning = true;
-        this._weatherIslandActive = true;
-        this._calendarIslandActive = false;
-        this._mediaIslandActive = false;
-        this._notificationIslandActive = false;
-        this._settingsIslandActive = false;
-        this._clearDismissTimeout();
-        this._island.showWeather(this._weatherData);
-        
         GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
             this._isTransitioning = false;
             return GLib.SOURCE_REMOVE;
@@ -2328,23 +2368,7 @@ export default class AlcoveExtension extends Extension {
         this._settingsIslandActive = false;
         this._clearDismissTimeout();
         this._island.showCalendar();
-        
-        GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
-            this._isTransitioning = false;
-            return GLib.SOURCE_REMOVE;
-        });
-    }
 
-    _showSettingsIsland() {
-        this._isTransitioning = true;
-        this._settingsIslandActive = true;
-        this._calendarIslandActive = false;
-        this._mediaIslandActive = false;
-        this._notificationIslandActive = false;
-        this._weatherIslandActive = false;
-        this._clearDismissTimeout();
-        this._island.showSettings();
-        
         GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
             this._isTransitioning = false;
             return GLib.SOURCE_REMOVE;
