@@ -1,26 +1,25 @@
 /* Alcove — Dynamic Island for GNOME */
 
 /* === Panel Pill === */
-
 .alcove-pill {
     border-radius: 999px;
-    transition: padding 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    transition: all 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .alcove-pill.state-idle {
     background-color: rgba(30, 30, 30, 0.88);
     padding: 4px 12px;
     min-width: 70px;
-    transition: padding 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    transition: all 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .alcove-pill.state-compact {
     background-color: rgba(35, 35, 35, 0.92);
     padding: 4px 16px;
+    transition: all 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .alcove-pill-box {
-    /* St uses BoxLayout, display:flex is invalid but harmless */
     spacing: 4px;
 }
 
@@ -31,8 +30,29 @@
     font-family: 'Cantarell', 'Ubuntu', sans-serif;
 }
 
-/* === Floating Island === */
+/* === Compact Media Pill === */
+.alcove-pill-art {
+    margin: 0 18px 0 2px; /* 18px gap between art and visualizer */
+    border-radius: 6px;   /* Rounded corners */
+    background-color: rgba(255, 255, 255, 0.1);
+    width: 24px;
+    height: 24px;
+}
 
+.alcove-visualizer-box {
+    spacing: 3px;
+    margin: 0 6px 0 0;
+    height: 20px;
+}
+
+.alcove-visualizer-bar {
+    background-color: rgba(255, 255, 255, 0.9);
+    border-radius: 2px;
+    width: 3px;
+    height: 16px;
+}
+
+/* === Floating Island === */
 .alcove-floating {
     background-color: rgba(30, 30, 30, 0.95);
     border-radius: 16px;
@@ -65,8 +85,18 @@
     margin-top: 2px;
 }
 
-/* === Action Buttons === */
+.alcove-top-icon {
+    color: rgba(255, 255, 255, 0.9);
+    icon-size: 16px;
+}
 
+/* === Expanded Media Art === */
+.alcove-media-art {
+    margin: 8px 0 6px 0;
+    border-radius: 12px;
+}
+
+/* === Action Buttons === */
 .alcove-actions-row {
     spacing: 6px;
     margin-top: 6px;
@@ -88,13 +118,11 @@
     background-color: rgba(80, 80, 80, 0.95);
 }
 
-/* Replaced unsupported :pressed with :active */
 .alcove-action-button:active {
     background-color: rgba(50, 50, 50, 1.0);
 }
 
 /* === Media Controls === */
-
 .alcove-media-row {
     spacing: 12px;
     margin-top: 6px;
@@ -116,7 +144,6 @@
     background-color: rgba(40, 40, 40, 1.0);
 }
 
-/* Navigation buttons for the calendar */
 .alcove-nav-button {
     background-color: transparent;
     width: 24px;
@@ -137,12 +164,12 @@
 }
 
 /* === Progress Bar === */
-
 .alcove-progress-track {
     background-color: rgba(255, 255, 255, 0.12);
     border-radius: 2px;
     height: 3px;
     margin-top: 6px;
+    reactive: true;
 }
 
 .alcove-progress-fill {
@@ -152,8 +179,18 @@
     transition: width 300ms linear;
 }
 
-/* === Notification Badge === */
+.alcove-time-row {
+    margin-top: 4px;
+}
 
+.alcove-time-label {
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 10px;
+    font-weight: 500;
+    font-family: 'Cantarell', 'Ubuntu', sans-serif;
+}
+
+/* === Notification Badge === */
 .alcove-pill-badge {
     background-color: rgba(255, 50, 50, 0.95);
     color: #fff;
@@ -167,7 +204,6 @@
 }
 
 /* === Calendar === */
-
 .alcove-calendar-container {
     padding: 4px 0;
 }
@@ -203,7 +239,6 @@
 }
 
 /* === Weather === */
-
 .alcove-weather-container {
     spacing: 12px;
     margin-top: 8px;
@@ -239,16 +274,15 @@
 }
 
 /* === Settings Panel === */
-
 .alcove-settings-container {
     spacing: 16px;
     margin-top: 12px;
     margin-bottom: 8px;
-    width: 220px;
+    width: 240px;
 }
 
 .alcove-settings-row {
-    width: 220px;
+    width: 240px;
 }
 
 .alcove-settings-label {
@@ -314,4 +348,14 @@
 
 .alcove-color-swatch:hover {
     border-color: rgba(255, 255, 255, 0.9);
+}
+
+.alcove-color-swatch.selected {
+    border-color: rgba(255, 255, 255, 1.0);
+    border-width: 3px;
+}
+
+.alcove-dropdown-btn.selected {
+    background-color: rgba(53, 132, 228, 0.8);
+    color: #fff;
 }
